@@ -8,3 +8,5 @@
 /HorizonCreator/obj
 *.json
 /packages
+gather.js
+CreateNET7Manifest.ps1
