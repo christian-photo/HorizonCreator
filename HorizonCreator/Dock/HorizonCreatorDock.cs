@@ -1,7 +1,7 @@
 ﻿#region "copyright"
 
 /*
-    Copyright © 2022 Christian Palm (christian@palm-family.de)
+    Copyright © 2026 Christian Palm (christian@palm-family.de)
     This Source Code Form is subject to the terms of the Mozilla Public
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -9,9 +9,9 @@
 
 #endregion "copyright"
 
+using RelayCommand = CommunityToolkit.Mvvm.Input.RelayCommand;
 using NINA.Astrometry;
 using NINA.Core.Model;
-using NINA.Core.Utility;
 using NINA.Equipment.Equipment.MyTelescope;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Equipment.Interfaces.ViewModel;
@@ -23,26 +23,35 @@ using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.IO;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
+using NINA.Core.Utility;
+using System.Windows;
 
-namespace HorizonCreator.Dock {
+namespace HorizonCreator.Dock
+{
 
     [Export(typeof(IDockableVM))]
-    public class HorizonCreatorDock : DockableVM, ITelescopeConsumer {
+    public class HorizonCreatorDock : DockableVM, ITelescopeConsumer
+    {
         private IProfileService pService;
         private ITelescopeMediator telescope;
 
         private List<Coordinate> points;
         private string x;
 
-        public string Points {
-            get {
+        public string Points
+        {
+            get
+            {
                 string res = string.Empty;
-                foreach (var item in points) {
+                foreach (var item in points)
+                {
                     res += $"{Math.Round(item.Azimuth, 2).ToString("000.00")}      {Math.Round(item.Altitude, 2).ToString("00.00")}\n";
                 }
                 return res;
             }
-            set {
+            set
+            {
                 x = value;
                 RaisePropertyChanged();
             }
@@ -50,9 +59,11 @@ namespace HorizonCreator.Dock {
 
         private double altitudeIncrement;
 
-        public double AltitudeIncrement {
+        public double AltitudeIncrement
+        {
             get => altitudeIncrement;
-            set {
+            set
+            {
                 altitudeIncrement = value;
                 RaisePropertyChanged();
             }
@@ -60,9 +71,11 @@ namespace HorizonCreator.Dock {
 
         private double azimuthIncrement;
 
-        public double AzimuthIncrement {
+        public double AzimuthIncrement
+        {
             get => azimuthIncrement;
-            set {
+            set
+            {
                 azimuthIncrement = value;
                 RaisePropertyChanged();
             }
@@ -73,7 +86,7 @@ namespace HorizonCreator.Dock {
         public RelayCommand Clear { get; set; }
         public RelayCommand Minus { get; set; }
 
-        public IAsyncCommand MoveAltAzCommand { get; }
+        public AsyncRelayCommand<object> MoveAltAzCommand { get; }
 
         [ImportingConstructor]
         public HorizonCreatorDock(IProfileService profileService, ITelescopeMediator telescope) : base(profileService) {
@@ -88,10 +101,16 @@ namespace HorizonCreator.Dock {
 
             points = new List<Coordinate>();
 
-            AddPoint = new RelayCommand(_ => {
-                if (telescope.GetInfo().Connected) {
+            AddPoint = new RelayCommand(() => {
+                if (telescope.GetInfo().Connected)
+                {
                     double altitude = telescope.GetInfo().Altitude;
                     double azimuth = telescope.GetInfo().Azimuth;
+                    
+                    if (points.Count > 0 && Math.Round(points[^1].Azimuth, 2) == Math.Round(azimuth, 2))
+                    {
+                        return;
+                    }
 
                     List<Coordinate> temp = points;
                     temp.Add(new Coordinate() { Altitude = altitude, Azimuth = azimuth });
@@ -101,27 +120,30 @@ namespace HorizonCreator.Dock {
                 }
             });
 
-            Save = new RelayCommand(_ => {
-                Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog {
+            Save = new RelayCommand(() => {
+                Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog
+                {
                     Title = "Save Horizon",
                     FileName = "horizon",
                     DefaultExt = ".hrz",
                     Filter = "Horizon File|*.hrz"
                 };
 
-                if (dialog.ShowDialog() == true) {
+                if (dialog.ShowDialog() == true)
+                {
                     File.WriteAllText(dialog.FileName, Points);
                 }
             });
 
-            Clear = new RelayCommand(_ => {
+            Clear = new RelayCommand(() => {
                 points = new List<Coordinate>();
                 RaisePropertyChanged(nameof(Points));
                 RefreshHorizon();
             });
 
-            Minus = new RelayCommand(_ => {
-                if (points.Count > 0) {
+            Minus = new RelayCommand(() => {
+                if (points.Count > 0)
+                {
                     List<Coordinate> temp = points;
                     temp.RemoveAt(temp.Count - 1);
                     points = temp;
@@ -130,25 +152,34 @@ namespace HorizonCreator.Dock {
                 }
             });
 
-            MoveAltAzCommand = new AsyncCommand<bool>(MoveAltAz, (object o) => telescope.GetInfo().Connected);
+            MoveAltAzCommand = new AsyncRelayCommand<object>(MoveAltAz);
         }
 
-        private void RefreshHorizon() {
+        private void RefreshHorizon()
+        {
             var h = new List<HorizonPoint>();
-            if (points.Count == 0) { 
-            } else if (points.Count == 1) {
+            if (points.Count == 0)
+            {
+            }
+            else if (points.Count == 1)
+            {
                 h.Add(new HorizonPoint(points[0].Altitude, points[0].Azimuth));
-            } else {
-                using (var textReader = new StringReader(Points)) {
+            }
+            else
+            {
+                using (var textReader = new StringReader(Points))
+                {
                     var customHorizon = CustomHorizon.FromReader_Standard(textReader);
-                    for (int azimuth = 0; azimuth < 360; azimuth++) {
+                    for (int azimuth = 0; azimuth < 360; azimuth++)
+                    {
                         var horizonAltitude = customHorizon.GetAltitude(azimuth);
                         h.Add(new HorizonPoint(horizonAltitude, azimuth));
                     }
                 }
             }
             var exH = new List<HorizonPoint>();
-            foreach(var p in points) {
+            foreach (var p in points)
+            {
                 exH.Add(new HorizonPoint(p.Altitude, p.Azimuth));
             }
             Horizon = h;
@@ -157,11 +188,14 @@ namespace HorizonCreator.Dock {
 
         private List<HorizonPoint> horizon;
 
-        public List<HorizonPoint> Horizon {
-            get {
+        public List<HorizonPoint> Horizon
+        {
+            get
+            {
                 return horizon;
             }
-            private set {
+            private set
+            {
                 horizon = value;
                 RaisePropertyChanged();
             }
@@ -169,11 +203,14 @@ namespace HorizonCreator.Dock {
 
         private List<HorizonPoint> explicitHorizonPoints;
 
-        public List<HorizonPoint> ExplicitHorizonPoints {
-            get {
+        public List<HorizonPoint> ExplicitHorizonPoints
+        {
+            get
+            {
                 return explicitHorizonPoints;
             }
-            private set {
+            private set
+            {
                 explicitHorizonPoints = value;
                 RaisePropertyChanged();
             }
@@ -181,24 +218,30 @@ namespace HorizonCreator.Dock {
 
         private DataPoint telescopePosition;
 
-        public DataPoint TelescopePosition {
+        public DataPoint TelescopePosition
+        {
             get => telescopePosition;
-            set {
-                if (telescopePosition.X != value.X || telescopePosition.Y != value.Y) {
+            set
+            {
+                if (telescopePosition.X != value.X || telescopePosition.Y != value.Y)
+                {
                     telescopePosition = value;
                     RaisePropertyChanged();
                 }
             }
         }
 
-        private async Task<bool> MoveAltAz(object arg) {
-            if (arg is string s) {
+        private async Task<bool> MoveAltAz(object arg)
+        {
+            if (arg is string s)
+            {
                 var latitude = Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Latitude);
                 var longitude = Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Longitude);
                 var info = telescope.GetInfo();
                 var altitude = Angle.ByDegree(info.Altitude);
                 var azimuth = Angle.ByDegree(info.Azimuth);
-                switch (s) {
+                switch (s)
+                {
                     case "N":
                         altitude += Angle.ByDegree(AltitudeIncrement);
                         break;
@@ -216,25 +259,33 @@ namespace HorizonCreator.Dock {
                         break;
                 }
 
-                var topo = new TopocentricCoordinates(azimuth, altitude, latitude, longitude);
-                await telescope.SlewToCoordinatesAsync(topo, default);
+                var topo = new TopocentricCoordinates(azimuth, altitude, latitude, longitude, profileService.ActiveProfile.AstrometrySettings.Elevation);
+                await telescope.SlewToTopocentricCoordinates(topo, default);
             }
             return true;
         }
 
-        public void UpdateDeviceInfo(TelescopeInfo deviceInfo) {
-            if (IsVisible) {
-                try {
-                    if (deviceInfo.Connected) {
+        public void UpdateDeviceInfo(TelescopeInfo deviceInfo)
+        {
+            if (IsVisible)
+            {
+                try
+                {
+                    if (deviceInfo.Connected)
+                    {
                         TelescopePosition = new DataPoint(-deviceInfo.Altitude, deviceInfo.Azimuth);
-                    } else {
+                    }
+                    else
+                    {
                         TelescopePosition = new DataPoint(0, 0);
                     }
-                } catch { }
+                }
+                catch { }
             }
         }
 
-        public void Dispose() {
+        public void Dispose()
+        {
             this.telescope.RemoveConsumer(this);
         }
     }
@@ -248,9 +299,11 @@ namespace HorizonCreator.Dock {
         }
     }
 
-    public class HorizonPoint {
+    public class HorizonPoint
+    {
 
-        public HorizonPoint(double altitude, double azimuth) {
+        public HorizonPoint(double altitude, double azimuth)
+        {
             this.X = -altitude;
             this.Y = azimuth;
         }
