@@ -1,7 +1,7 @@
 ﻿#region "copyright"
 
 /*
-    Copyright © 2022 Christian Palm (christian@palm-family.de)
+    Copyright © 2026 Christian Palm (christian@palm-family.de)
     This Source Code Form is subject to the terms of the Mozilla Public
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -9,9 +9,9 @@
 
 #endregion "copyright"
 
+using RelayCommand = CommunityToolkit.Mvvm.Input.RelayCommand;
 using NINA.Astrometry;
 using NINA.Core.Model;
-using NINA.Core.Utility;
 using NINA.Equipment.Equipment.MyTelescope;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Equipment.Interfaces.ViewModel;
@@ -23,6 +23,9 @@ using System.Collections.Generic;
 using System.ComponentModel.Composition;
 using System.IO;
 using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.Input;
+using NINA.Core.Utility;
+using System.Windows;
 
 namespace HorizonCreator.Dock
 {
@@ -83,7 +86,7 @@ namespace HorizonCreator.Dock
         public RelayCommand Clear { get; set; }
         public RelayCommand Minus { get; set; }
 
-        public IAsyncCommand MoveAltAzCommand { get; }
+        public AsyncRelayCommand<object> MoveAltAzCommand { get; }
 
         [ImportingConstructor]
         public HorizonCreatorDock(IProfileService profileService, ITelescopeMediator telescope) : base(profileService)
@@ -99,11 +102,16 @@ namespace HorizonCreator.Dock
 
             points = new List<Coordinate>();
 
-            AddPoint = new RelayCommand(_ => {
+            AddPoint = new RelayCommand(() => {
                 if (telescope.GetInfo().Connected)
                 {
                     double altitude = telescope.GetInfo().Altitude;
                     double azimuth = telescope.GetInfo().Azimuth;
+                    
+                    if (points.Count > 0 && Math.Round(points[^1].Azimuth, 2) == Math.Round(azimuth, 2))
+                    {
+                        return;
+                    }
 
                     List<Coordinate> temp = points;
                     temp.Add(new Coordinate() { Altitude = altitude, Azimuth = azimuth });
@@ -113,7 +121,7 @@ namespace HorizonCreator.Dock
                 }
             });
 
-            Save = new RelayCommand(_ => {
+            Save = new RelayCommand(() => {
                 Microsoft.Win32.SaveFileDialog dialog = new Microsoft.Win32.SaveFileDialog
                 {
                     Title = "Save Horizon",
@@ -128,13 +136,13 @@ namespace HorizonCreator.Dock
                 }
             });
 
-            Clear = new RelayCommand(_ => {
+            Clear = new RelayCommand(() => {
                 points = new List<Coordinate>();
                 RaisePropertyChanged(nameof(Points));
                 RefreshHorizon();
             });
 
-            Minus = new RelayCommand(_ => {
+            Minus = new RelayCommand(() => {
                 if (points.Count > 0)
                 {
                     List<Coordinate> temp = points;
@@ -145,7 +153,7 @@ namespace HorizonCreator.Dock
                 }
             });
 
-            MoveAltAzCommand = new AsyncCommand<bool>(MoveAltAz, (object o) => telescope.GetInfo().Connected);
+            MoveAltAzCommand = new AsyncRelayCommand<object>(MoveAltAz);
         }
 
         private void RefreshHorizon()
@@ -252,8 +260,8 @@ namespace HorizonCreator.Dock
                         break;
                 }
 
-                var topo = new TopocentricCoordinates(azimuth, altitude, latitude, longitude);
-                await telescope.SlewToCoordinatesAsync(topo, default);
+                var topo = new TopocentricCoordinates(azimuth, altitude, latitude, longitude, profileService.ActiveProfile.AstrometrySettings.Elevation);
+                await telescope.SlewToTopocentricCoordinates(topo, default);
             }
             return true;
         }
