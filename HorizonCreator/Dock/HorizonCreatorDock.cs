@@ -89,8 +89,7 @@ namespace HorizonCreator.Dock
         public AsyncRelayCommand<object> MoveAltAzCommand { get; }
 
         [ImportingConstructor]
-        public HorizonCreatorDock(IProfileService profileService, ITelescopeMediator telescope) : base(profileService)
-        {
+        public HorizonCreatorDock(IProfileService profileService, ITelescopeMediator telescope) : base(profileService) {
             Title = "Horizon Creator";
             this.pService = profileService;
             this.telescope = telescope;
@@ -291,13 +290,11 @@ namespace HorizonCreator.Dock
         }
     }
 
-    public class Coordinate
-    {
+    public class Coordinate {
         public double Altitude { get; set; }
         public double Azimuth { get; set; }
 
-        public override string ToString()
-        {
+        public override string ToString() {
             return $"{Azimuth} {Altitude}";
         }
     }
